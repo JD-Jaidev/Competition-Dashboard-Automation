@@ -161,6 +161,32 @@ function runScheduledSync() {
   Logger.log("Scheduled sync completed.");
 }
 
+function extractUrlFromText_(text) {
+  if (!text) return null;
+  var match = String(text).match(/https?:\/\/[^\s)>\]]+/i);
+  return match ? match[0] : null;
+}
+
+function findRowUrl_(row, richTextRow) {
+  for (var c = 0; c < row.length; c++) {
+    var textUrl = extractUrlFromText_(row[c]);
+    if (textUrl) return textUrl;
+    if (richTextRow && richTextRow[c]) {
+      var linkUrl = richTextRow[c].getLinkUrl();
+      if (linkUrl) return linkUrl;
+    }
+  }
+  return null;
+}
+
+function isOfficialLinkNoteRow_(row, title) {
+  var rowText = row.map(function (cell) { return String(cell || "").trim(); }).join(" ");
+  if (/event\s+website|registration\s+link|official\s+(website|link)/i.test(rowText)) {
+    return true;
+  }
+  return !title && Boolean(extractUrlFromText_(rowText));
+}
+
 function syncCompetitionsFromSheet_(cfg) {
   var ss = SpreadsheetApp.openById(cfg.spreadsheetId);
   var sheet = ss.getSheetByName(CONFIG.COMPETITIONS_SHEET.TAB_NAME);
@@ -180,16 +206,31 @@ function syncCompetitionsFromSheet_(cfg) {
   var cols = CONFIG.COMPETITIONS_SHEET.COLUMNS;
   var titleColIdx = getCellIndex_(headerMap, cols.title);
   var payload = [];
+  var lastComp = null;
 
   for (var i = headerRowIdx + 1; i < values.length; i++) {
     var row = values[i];
+    var richRow = richTextValues[i] || [];
     var title = String(getCell_(row, headerMap, cols.title) || "").trim();
+
+    // Handle sub-rows like "Event Website & Registration Link: https://..."
+    if (isOfficialLinkNoteRow_(row, title)) {
+      var noteUrl = findRowUrl_(row, richRow);
+      if (noteUrl && lastComp) {
+        lastComp.official_url = noteUrl;
+        if (!lastComp.registration_url) {
+          lastComp.registration_url = noteUrl;
+        }
+      }
+      continue;
+    }
+
     if (!title) continue;
 
     // Extract hyperlink URL from the Competition Name cell if registration_url column is not separate
     var regUrl = String(getCell_(row, headerMap, cols.registration_url) || "").trim() || null;
-    if (!regUrl && titleColIdx >= 0 && richTextValues[i] && richTextValues[i][titleColIdx]) {
-      regUrl = richTextValues[i][titleColIdx].getLinkUrl() || null;
+    if (!regUrl && titleColIdx >= 0 && richRow[titleColIdx]) {
+      regUrl = richRow[titleColIdx].getLinkUrl() || null;
     }
 
     var comp = {
@@ -203,12 +244,16 @@ function syncCompetitionsFromSheet_(cfg) {
       event_start_date: formatIsoDate_(getCell_(row, headerMap, cols.event_start_date)),
       event_end_date: formatIsoDate_(getCell_(row, headerMap, cols.event_end_date)),
       registration_url: regUrl,
+      official_url: null,
       eligibility: String(getCell_(row, headerMap, cols.eligibility) || "").trim() || null,
       status: normalizeStatus_(getCell_(row, headerMap, cols.status)),
     };
 
     if (isWithinCollectionScope_(comp)) {
       payload.push(comp);
+      lastComp = comp;
+    } else {
+      lastComp = null;
     }
   }
 

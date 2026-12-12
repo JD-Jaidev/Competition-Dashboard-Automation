@@ -63,10 +63,17 @@ export async function POST(request) {
         typeof raw.eligibility === "string" && raw.eligibility.trim()
           ? raw.eligibility.trim()
           : null;
-      const registration_url =
+      let registration_url =
         typeof raw.registration_url === "string" && raw.registration_url.trim()
           ? raw.registration_url.trim()
           : null;
+      const official_url =
+        typeof raw.official_url === "string" && raw.official_url.trim()
+          ? raw.official_url.trim()
+          : null;
+      if (!registration_url && official_url) {
+        registration_url = official_url;
+      }
 
       const registration_start_date = normalizeDate(raw.registration_start_date);
       const registration_deadline = normalizeDate(raw.registration_deadline);
@@ -154,6 +161,12 @@ export async function POST(request) {
         } catch {
           // Proceed without failing ingestion
         }
+      }
+
+      if (official_url && (!description || !description.includes(official_url))) {
+        description = description
+          ? `${description}\nOfficial Website: ${official_url}`
+          : `Official Website: ${official_url}`;
       }
 
       candidate.description = description;

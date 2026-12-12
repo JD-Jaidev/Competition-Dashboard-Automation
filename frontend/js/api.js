@@ -100,6 +100,16 @@ window.NexusAPI = (function () {
     root = document.createElement("div");
     root.id = "competition-modal-backdrop";
     root.className = "modal-backdrop";
+    const rawDescription = comp.description || "";
+    const officialMatch = rawDescription.match(
+      /(?:Official Website|Event Website(?:\s*&\s*Registration Link)?):\s*(https?:\/\/[^\s]+)/i
+    );
+    const officialUrl =
+      comp.official_url || (officialMatch ? officialMatch[1] : null) || comp.registration_url;
+    const cleanDescription = rawDescription
+      .replace(/\n?(?:Official Website|Event Website(?:\s*&\s*Registration Link)?):\s*https?:\/\/[^\s]+/gi, "")
+      .trim();
+
     root.innerHTML = `<div class="modal-window" id="competition-modal-window"></div>`;
     root.addEventListener("click", (e) => {
       if (e.target === root) closeCompetitionModal();
@@ -178,7 +188,7 @@ window.NexusAPI = (function () {
         <div>
           <span class="meta-block-label">Source Description</span>
           <p style="margin: 6px 0 0; font-size: 13px; white-space: pre-line; color: rgba(244,246,248,0.92);">
-            ${escapeHtml(comp.description || "No detailed description provided in the source record.")}
+            ${escapeHtml(cleanDescription || "No detailed description provided in the source record.")}
           </p>
         </div>
 
@@ -200,13 +210,22 @@ window.NexusAPI = (function () {
         }">
           ${isSaved ? "Saved" : "Save Competition"}
         </button>
-        ${
-          comp.registration_url
-            ? `<a href="${escapeHtml(
-                comp.registration_url
-              )}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Registration</a>`
-            : `<span style="font-size:12px; color:var(--text-secondary);">Registration URL not yet announced</span>`
-        }
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          ${
+            officialUrl
+              ? `<a href="${escapeHtml(
+                  officialUrl
+                )}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Official Registration Link</a>`
+              : ""
+          }
+          ${
+            comp.registration_url
+              ? `<a href="${escapeHtml(
+                  comp.registration_url
+                )}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Registration</a>`
+              : `<span style="font-size:12px; color:var(--text-secondary);">Registration URL not yet announced</span>`
+          }
+        </div>
       </div>
     `;
 
