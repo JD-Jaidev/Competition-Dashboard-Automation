@@ -100,16 +100,6 @@ window.NexusAPI = (function () {
     root = document.createElement("div");
     root.id = "competition-modal-backdrop";
     root.className = "modal-backdrop";
-    const rawDescription = comp.description || "";
-    const officialMatch = rawDescription.match(
-      /(?:Official Website|Event Website(?:\s*&\s*Registration Link)?):\s*(https?:\/\/[^\s]+)/i
-    );
-    const officialUrl =
-      comp.official_url || (officialMatch ? officialMatch[1] : null) || comp.registration_url;
-    const cleanDescription = rawDescription
-      .replace(/\n?(?:Official Website|Event Website(?:\s*&\s*Registration Link)?):\s*https?:\/\/[^\s]+/gi, "")
-      .trim();
-
     root.innerHTML = `<div class="modal-window" id="competition-modal-window"></div>`;
     root.addEventListener("click", (e) => {
       if (e.target === root) closeCompetitionModal();
@@ -134,6 +124,16 @@ window.NexusAPI = (function () {
     const subdomainsHtml = (comp.subdomains || [])
       .map((s) => `<span class="tag-subdomain">${escapeHtml(s)}</span>`)
       .join("");
+
+    const rawDescription = comp.description || "";
+    const officialMatch = rawDescription.match(
+      /(?:Official Website|Event Website(?:\s*&\s*Registration Link)?):\s*(https?:\/\/[^\s]+)/i
+    );
+    const officialUrl =
+      comp.official_url || (officialMatch ? officialMatch[1] : null) || comp.registration_url;
+    const cleanDescription = rawDescription
+      .replace(/\n?(?:Official Website|Event Website(?:\s*&\s*Registration Link)?):\s*https?:\/\/[^\s]+/gi, "")
+      .trim();
 
     win.innerHTML = `
       <div class="modal-header">
