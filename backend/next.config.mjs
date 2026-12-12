@@ -7,7 +7,7 @@ const nextConfig = {
         headers: [
           {
             key: "Access-Control-Allow-Origin",
-            value: process.env.ALLOWED_ORIGIN || "*",
+            value: (process.env.ALLOWED_ORIGIN || "*").trim().replace(/\/+$/, ""),
           },
           {
             key: "Access-Control-Allow-Methods",
