@@ -1,40 +1,39 @@
 /**
- * JD's Competition Intelligence — Google Apps Script Automation Template
+ * JD's Competition Intelligence — Google Apps Script Automation
  *
- * Reads authorized Google Sheets and authorized COE Gmail announcements,
- * enforces the December 1, 2026 collection scope, and sends structured
- * competition and winner records to the Next.js ingestion endpoints.
+ * Configured for your Google Sheet ("List of Competitions 26-27" & "Winners Details 26-27")
+ * and authorized COE Gmail announcements.
  *
- * IMPORTANT:
- * - Store secrets in Apps Script Project Properties (ScriptProperties):
- *   - NEXUS_BACKEND_URL (e.g. https://your-backend.vercel.app)
+ * Script Properties (Project Settings -> Script Properties):
+ *   - NEXUS_BACKEND_URL  (e.g. https://your-backend.vercel.app)
  *   - NEXUS_INGEST_SECRET (must match INGEST_API_SECRET on backend)
- *   - SPREADSHEET_ID (ID of the authorized college spreadsheet)
- * - Configure SHEET_MAPPING below after inspecting your actual spreadsheet tabs & headers.
+ *   - SPREADSHEET_ID     (ID from your Google Sheet URL)
  */
 
 var CONFIG = {
   COLLECTION_START_DATE: "2026-12-01",
   GMAIL_SEARCH_QUERY: 'subject:(hackathon OR competition OR "COE" OR "winner") newer_than:30d',
   COMPETITIONS_SHEET: {
-    TAB_NAME: "Competitions",
+    TAB_NAME: "List of Competitions 26-27",
+    HEADER_ROW: 2, // Row 1 is the merged title banner; headers are in Row 2
     COLUMNS: {
-      title: "Title",
+      title: "Competition Name",
       organizer: "Organizer",
-      description: "Description",
-      domains: "Domains",
-      subdomains: "Subdomains",
-      registration_start_date: "Registration Start Date",
-      registration_deadline: "Registration Deadline",
-      event_start_date: "Event Start Date",
-      event_end_date: "Event End Date",
-      registration_url: "Registration URL",
-      eligibility: "Eligibility",
-      status: "Status",
+      description: "",
+      domains: "",
+      subdomains: "",
+      registration_start_date: "",
+      registration_deadline: "Reg. Deadline",
+      event_start_date: "R1 -Date",
+      event_end_date: "R2 - Date",
+      registration_url: "", // Extracted automatically from the hyperlink on "Competition Name"
+      eligibility: "Eligible Year",
+      status: "Competition Status",
     },
   },
   WINNERS_SHEET: {
-    TAB_NAME: "Winners",
+    TAB_NAME: "Winners Details 26-27",
+    HEADER_ROW: 2, // Adjust to 1 if Winners Details headers are in Row 1
     COLUMNS: {
       competition_title: "Competition Name",
       winner_name: "Winner Name",
@@ -69,14 +68,37 @@ function formatIsoDate_(value) {
     return Utilities.formatDate(value, Session.getScriptTimeZone(), "yyyy-MM-dd");
   }
   var str = String(value).trim();
+  if (!str) return null;
+
+  // Already YYYY-MM-DD
   if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
     return str.slice(0, 10);
   }
+
+  // Handle DD-MM-YY or DD-MM-YYYY (e.g. "25-12-26" or "05-03-2027")
+  var dmy = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+  if (dmy) {
+    var dd = ("0" + dmy[1]).slice(-2);
+    var mm = ("0" + dmy[2]).slice(-2);
+    var yyyy = dmy[3].length === 2 ? "20" + dmy[3] : dmy[3];
+    return yyyy + "-" + mm + "-" + dd;
+  }
+
   var parsed = new Date(str);
   if (!isNaN(parsed.getTime())) {
     return Utilities.formatDate(parsed, Session.getScriptTimeZone(), "yyyy-MM-dd");
   }
   return null;
+}
+
+function normalizeStatus_(rawStatus) {
+  var s = String(rawStatus || "").trim().toLowerCase();
+  if (s === "on going" || s === "ongoing") return "ongoing";
+  if (s === "registration open" || s === "open") return "registration_open";
+  if (s === "registration closed" || s === "closed") return "registration_closed";
+  if (s === "completed") return "completed";
+  if (s === "cancelled") return "cancelled";
+  return "upcoming";
 }
 
 function splitTags_(value) {
@@ -110,15 +132,20 @@ function isWithinCollectionScope_(comp) {
 function buildHeaderIndexMap_(headers) {
   var map = {};
   headers.forEach(function (h, idx) {
-    map[String(h).trim().toLowerCase()] = idx;
+    map[String(h).trim().toLowerCase().replace(/\s+/g, " ")] = idx;
   });
   return map;
 }
 
+function getCellIndex_(headerMap, headerName) {
+  if (!headerName) return -1;
+  var idx = headerMap[String(headerName).trim().toLowerCase().replace(/\s+/g, " ")];
+  return idx !== undefined ? idx : -1;
+}
+
 function getCell_(row, headerMap, headerName) {
-  if (!headerName) return "";
-  var idx = headerMap[String(headerName).trim().toLowerCase()];
-  return idx !== undefined ? row[idx] : "";
+  var idx = getCellIndex_(headerMap, headerName);
+  return idx >= 0 ? row[idx] : "";
 }
 
 function runScheduledSync() {
@@ -142,17 +169,28 @@ function syncCompetitionsFromSheet_(cfg) {
     return;
   }
 
-  var values = sheet.getDataRange().getValues();
-  if (values.length < 2) return;
+  var headerRowIdx = (CONFIG.COMPETITIONS_SHEET.HEADER_ROW || 1) - 1;
+  var range = sheet.getDataRange();
+  var values = range.getValues();
+  var richTextValues = range.getRichTextValues();
 
-  var headerMap = buildHeaderIndexMap_(values[0]);
+  if (values.length <= headerRowIdx + 1) return;
+
+  var headerMap = buildHeaderIndexMap_(values[headerRowIdx]);
   var cols = CONFIG.COMPETITIONS_SHEET.COLUMNS;
+  var titleColIdx = getCellIndex_(headerMap, cols.title);
   var payload = [];
 
-  for (var i = 1; i < values.length; i++) {
+  for (var i = headerRowIdx + 1; i < values.length; i++) {
     var row = values[i];
     var title = String(getCell_(row, headerMap, cols.title) || "").trim();
     if (!title) continue;
+
+    // Extract hyperlink URL from the Competition Name cell if registration_url column is not separate
+    var regUrl = String(getCell_(row, headerMap, cols.registration_url) || "").trim() || null;
+    if (!regUrl && titleColIdx >= 0 && richTextValues[i] && richTextValues[i][titleColIdx]) {
+      regUrl = richTextValues[i][titleColIdx].getLinkUrl() || null;
+    }
 
     var comp = {
       title: title,
@@ -164,9 +202,9 @@ function syncCompetitionsFromSheet_(cfg) {
       registration_deadline: formatIsoDate_(getCell_(row, headerMap, cols.registration_deadline)),
       event_start_date: formatIsoDate_(getCell_(row, headerMap, cols.event_start_date)),
       event_end_date: formatIsoDate_(getCell_(row, headerMap, cols.event_end_date)),
-      registration_url: String(getCell_(row, headerMap, cols.registration_url) || "").trim() || null,
+      registration_url: regUrl,
       eligibility: String(getCell_(row, headerMap, cols.eligibility) || "").trim() || null,
-      status: String(getCell_(row, headerMap, cols.status) || "upcoming").trim().toLowerCase(),
+      status: normalizeStatus_(getCell_(row, headerMap, cols.status)),
     };
 
     if (isWithinCollectionScope_(comp)) {
@@ -175,9 +213,19 @@ function syncCompetitionsFromSheet_(cfg) {
   }
 
   if (payload.length > 0) {
-    postCompetitionsInBatches_(cfg, payload, 10, "Sheet");
+    Logger.log("Found " + payload.length + " competitions to sync.");
+    postInBatches_(
+      cfg.backendUrl + "/api/ingest/competitions",
+      cfg.ingestSecret,
+      payload,
+      10,
+      function (chunk) {
+        return { competitions: chunk, autoClassify: true };
+      },
+      "Sheet competitions"
+    );
   } else {
-    Logger.log("No in-scope competitions found in Sheet.");
+    Logger.log("No competitions matched collection scope.");
   }
 }
 
@@ -189,14 +237,15 @@ function syncWinnersFromSheet_(cfg) {
     return;
   }
 
+  var headerRowIdx = (CONFIG.WINNERS_SHEET.HEADER_ROW || 1) - 1;
   var values = sheet.getDataRange().getValues();
-  if (values.length < 2) return;
+  if (values.length <= headerRowIdx + 1) return;
 
-  var headerMap = buildHeaderIndexMap_(values[0]);
+  var headerMap = buildHeaderIndexMap_(values[headerRowIdx]);
   var cols = CONFIG.WINNERS_SHEET.COLUMNS;
   var payload = [];
 
-  for (var i = 1; i < values.length; i++) {
+  for (var i = headerRowIdx + 1; i < values.length; i++) {
     var row = values[i];
     var winnerName = String(getCell_(row, headerMap, cols.winner_name) || "").trim();
     var teamName = String(getCell_(row, headerMap, cols.team_name) || "").trim();
@@ -213,20 +262,31 @@ function syncWinnersFromSheet_(cfg) {
   }
 
   if (payload.length > 0) {
-    postJson_(cfg.backendUrl + "/api/ingest/winners", cfg.ingestSecret, {
-      winners: payload,
-    });
+    Logger.log("Found " + payload.length + " winners to sync.");
+    postInBatches_(
+      cfg.backendUrl + "/api/ingest/winners",
+      cfg.ingestSecret,
+      payload,
+      25,
+      function (chunk) {
+        return { winners: chunk };
+      },
+      "Sheet winners"
+    );
+  } else {
+    Logger.log("No winner rows found to sync.");
   }
 }
 
 function syncCompetitionsFromGmail_(cfg) {
-  var threads = GmailApp.search(CONFIG.GMAIL_SEARCH_QUERY, 0, 20);
+  Logger.log("Checking Gmail for competition announcements...");
+  var threads = GmailApp.search(CONFIG.GMAIL_SEARCH_QUERY, 0, 10);
   var competitions = [];
 
   threads.forEach(function (thread) {
     var msg = thread.getMessages()[0];
     var subject = msg.getSubject().trim();
-    var body = msg.getPlainBody().slice(0, 2500);
+    var body = msg.getPlainBody().slice(0, 1500);
     var urlMatch = body.match(/https?:\/\/[^\s)>\]]+/i);
 
     competitions.push({
@@ -239,22 +299,28 @@ function syncCompetitionsFromGmail_(cfg) {
   });
 
   if (competitions.length > 0) {
-    postCompetitionsInBatches_(cfg, competitions, 10, "Gmail");
+    postInBatches_(
+      cfg.backendUrl + "/api/ingest/competitions",
+      cfg.ingestSecret,
+      competitions,
+      10,
+      function (chunk) {
+        return { competitions: chunk, autoClassify: true };
+      },
+      "Gmail competitions"
+    );
   } else {
-    Logger.log("No matching competition emails found in Gmail.");
+    Logger.log("No matching Gmail announcements found.");
   }
 }
 
-function postCompetitionsInBatches_(cfg, items, batchSize, sourceLabel) {
-  for (var i = 0; i < items.length; i += batchSize) {
-    var batch = items.slice(i, i + batchSize);
+function postInBatches_(url, secret, items, batchSize, buildPayloadFn, label) {
+  for (var b = 0; b < items.length; b += batchSize) {
+    var chunk = items.slice(b, b + batchSize);
     Logger.log(
-      "Sending " + sourceLabel + " batch " + (Math.floor(i / batchSize) + 1) + " (" + batch.length + " items)..."
+      "Sending " + label + " batch " + (Math.floor(b / batchSize) + 1) + " (" + chunk.length + " rows)..."
     );
-    postJson_(cfg.backendUrl + "/api/ingest/competitions", cfg.ingestSecret, {
-      competitions: batch,
-      autoClassify: true,
-    });
+    postJson_(url, secret, buildPayloadFn(chunk));
   }
 }
 
