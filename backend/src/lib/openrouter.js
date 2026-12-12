@@ -95,27 +95,73 @@ export async function fetchOpenRouterModels(forceRefresh = false) {
   return { models: ALLOWED_CHAT_MODELS, source: "configured_fallback" };
 }
 
+function extractOpenRouterErrorMessage(status, text) {
+  try {
+    const parsed = JSON.parse(text);
+    const msg = parsed?.error?.message || parsed?.message;
+    if (msg) return `OpenRouter error (${status}): ${msg}`;
+  } catch {
+    // Ignore JSON parse failure
+  }
+  return `OpenRouter error (${status}): ${text.slice(0, 240)}`;
+}
+
+async function fetchOpenRouterWithFallback({
+  model,
+  messages,
+  temperature,
+  maxTokens,
+  stream = false,
+}) {
+  const primary = model || getDefaultModelId();
+  const candidates = [
+    primary,
+    ...ALLOWED_CHAT_MODELS.map((m) => m.id).filter((id) => id !== primary),
+  ];
+
+  let lastError = null;
+  for (const candidateModel of candidates) {
+    const res = await fetch(`${OPENROUTER_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: buildHeaders(),
+      body: JSON.stringify({
+        model: candidateModel,
+        messages,
+        temperature,
+        max_tokens: maxTokens,
+        ...(stream ? { stream: true } : {}),
+      }),
+    });
+
+    if (res.ok) {
+      return res;
+    }
+
+    const text = await res.text();
+    lastError = new Error(extractOpenRouterErrorMessage(res.status, text));
+
+    // Retry with fallback model only on rate limit / credit / transient upstream errors
+    if (res.status !== 429 && res.status !== 402 && res.status < 500) {
+      throw lastError;
+    }
+  }
+
+  throw lastError || new Error("OpenRouter request failed.");
+}
+
 export async function createOpenRouterCompletion({
   model,
   messages,
   temperature = 0.2,
   maxTokens = 900,
 }) {
-  const res = await fetch(`${OPENROUTER_BASE_URL}/chat/completions`, {
-    method: "POST",
-    headers: buildHeaders(),
-    body: JSON.stringify({
-      model: model || getDefaultModelId(),
-      messages,
-      temperature,
-      max_tokens: maxTokens,
-    }),
+  const res = await fetchOpenRouterWithFallback({
+    model,
+    messages,
+    temperature,
+    maxTokens,
+    stream: false,
   });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`OpenRouter error (${res.status}): ${text.slice(0, 240)}`);
-  }
 
   const json = await res.json();
   return json.choices?.[0]?.message?.content?.trim() || "";
@@ -127,24 +173,13 @@ export async function createOpenRouterStream({
   temperature = 0.3,
   maxTokens = 1200,
 }) {
-  const res = await fetch(`${OPENROUTER_BASE_URL}/chat/completions`, {
-    method: "POST",
-    headers: buildHeaders(),
-    body: JSON.stringify({
-      model: model || getDefaultModelId(),
-      messages,
-      temperature,
-      max_tokens: maxTokens,
-      stream: true,
-    }),
+  return fetchOpenRouterWithFallback({
+    model,
+    messages,
+    temperature,
+    maxTokens,
+    stream: true,
   });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`OpenRouter stream error (${res.status}): ${text.slice(0, 240)}`);
-  }
-
-  return res;
 }
 
 export async function classifyCompetitionWithAI(input) {
@@ -202,6 +237,41 @@ Description: ${input.description || input.rawText || "No description provided"}`
   };
 }
 
+function buildFallbackCompetitionSummary(competition) {
+  const bullets = [];
+  const organizer = competition.organizer || "an external organizer";
+  const domains =
+    Array.isArray(competition.domains) && competition.domains.length > 0
+      ? competition.domains.join(", ")
+      : "General Technology";
+
+  bullets.push(`• ${competition.title} is hosted by ${organizer} (${domains}).`);
+
+  if (competition.description) {
+    bullets.push(`• Overview: ${competition.description}`);
+  }
+  if (competition.eligibility) {
+    bullets.push(`• Eligibility: ${competition.eligibility}.`);
+  }
+
+  const dateParts = [];
+  if (competition.registration_deadline) {
+    dateParts.push(`Registration deadline: ${competition.registration_deadline}`);
+  }
+  if (competition.event_start_date) {
+    dateParts.push(
+      competition.event_end_date
+        ? `Event dates: ${competition.event_start_date} to ${competition.event_end_date}`
+        : `Event date: ${competition.event_start_date}`
+    );
+  }
+  if (dateParts.length > 0) {
+    bullets.push(`• Key Dates: ${dateParts.join(" | ")}.`);
+  }
+
+  return bullets.join("\n");
+}
+
 export async function summarizeCompetitionWithAI(competition, model) {
   const prompt = `Summarize this college competition clearly in 3-4 concise bullet points for a first-year engineering student.
 Only use facts present in the source record below. If a field is missing, do not invent it.
@@ -215,16 +285,20 @@ Registration Deadline: ${competition.registration_deadline || "Not specified"}
 Event Dates: ${competition.event_start_date || "TBD"} to ${competition.event_end_date || "TBD"}
 Description: ${competition.description || "No description provided."}`;
 
-  return createOpenRouterCompletion({
-    model,
-    messages: [
-      {
-        role: "system",
-        content: "You summarize technical competitions accurately from source records without fabricating details.",
-      },
-      { role: "user", content: prompt },
-    ],
-    temperature: 0.2,
-    maxTokens: 350,
-  });
+  try {
+    return await createOpenRouterCompletion({
+      model,
+      messages: [
+        {
+          role: "system",
+          content: "You summarize technical competitions accurately from source records without fabricating details.",
+        },
+        { role: "user", content: prompt },
+      ],
+      temperature: 0.2,
+      maxTokens: 350,
+    });
+  } catch {
+    return buildFallbackCompetitionSummary(competition);
+  }
 }
