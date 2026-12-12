@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — JD's Competition Intelligence</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header id="site-header" class="site-header"></header>
+
+    <main class="main-content">
+      <div style="max-width:440px; margin: 32px auto;">
+        <div class="panel" style="padding:32px;">
+          <p class="eyebrow">Student Access</p>
+          <h1 id="auth-heading" class="page-title" style="font-size:22px;">Sign in to JD's Competition Intelligence</h1>
+          <p class="page-subtitle" style="font-size:13px;">
+            Access verified college competitions, personalized recommendations, saved deadlines, and the AI assistant.
+          </p>
+
+          <div id="supabase-warning" class="alert-banner" style="display:none; margin-top:16px; font-size:12px;">
+            Supabase credentials are not configured yet. Update <code class="font-mono-meta">frontend/js/config.js</code> with your <code class="font-mono-meta">SUPABASE_URL</code> and <code class="font-mono-meta">SUPABASE_ANON_KEY</code>.
+          </div>
+
+          <form id="auth-form" style="margin-top:20px; display:flex; flex-direction:column; gap:14px;">
+            <div id="name-field" style="display:none;">
+              <label class="form-label" for="auth-name">Full Name</label>
+              <input type="text" id="auth-name" class="input" placeholder="e.g. Aarav Sharma" />
+            </div>
+
+            <div>
+              <label class="form-label" for="auth-email">College Email</label>
+              <input type="email" id="auth-email" class="input" required placeholder="student@college.edu" />
+            </div>
+
+            <div>
+              <label class="form-label" for="auth-password">Password</label>
+              <input type="password" id="auth-password" class="input" required minlength="6" placeholder="••••••••" />
+            </div>
+
+            <div id="auth-feedback"></div>
+
+            <button type="submit" id="auth-submit-btn" class="btn btn-primary" style="width:100%;">
+              Sign In
+            </button>
+          </form>
+
+          <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border-subtle); text-align:center; font-size:12px; color:var(--text-secondary);">
+            <span id="auth-toggle-text">New to JD's Competition Intelligence?</span>
+            <button type="button" id="auth-toggle-btn" style="background:transparent; border:0; color:var(--accent-yellow); font-weight:600; cursor:pointer;">
+              Create a student account
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer id="site-footer" class="site-footer"></footer>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/navigation.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      window.NexusNav.renderShell("login");
+
+      const configured = window.NexusAuth.isConfigured();
+      if (!configured) {
+        document.getElementById("supabase-warning").style.display = "block";
+        document.getElementById("auth-submit-btn").disabled = true;
+      }
+
+      let mode = "signin";
+      const heading = document.getElementById("auth-heading");
+      const nameField = document.getElementById("name-field");
+      const submitBtn = document.getElementById("auth-submit-btn");
+      const toggleText = document.getElementById("auth-toggle-text");
+      const toggleBtn = document.getElementById("auth-toggle-btn");
+      const feedback = document.getElementById("auth-feedback");
+
+      toggleBtn.addEventListener("click", () => {
+        mode = mode === "signin" ? "signup" : "signin";
+        feedback.innerHTML = "";
+        if (mode === "signup") {
+          heading.textContent = "Create Student Account";
+          nameField.style.display = "block";
+          submitBtn.textContent = "Create Account";
+          toggleText.textContent = "Already registered?";
+          toggleBtn.textContent = "Sign in instead";
+        } else {
+          heading.textContent = "Sign in to JD's Competition Intelligence";
+          nameField.style.display = "none";
+          submitBtn.textContent = "Sign In";
+          toggleText.textContent = "New to JD's Competition Intelligence?";
+          toggleBtn.textContent = "Create a student account";
+        }
+      });
+
+      document.getElementById("auth-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        feedback.innerHTML = "";
+        submitBtn.disabled = true;
+
+        const email = document.getElementById("auth-email").value.trim();
+        const password = document.getElementById("auth-password").value;
+        const fullName = document.getElementById("auth-name").value.trim();
+
+        try {
+          if (mode === "signin") {
+            await window.NexusAuth.signIn(email, password);
+            window.location.href = "../index.html";
+          } else {
+            const res = await window.NexusAuth.signUp(email, password, fullName);
+            if (res.access_token) {
+              window.location.href = "../index.html";
+            } else {
+              feedback.innerHTML = `<div class="alert-banner">Account created. Check your inbox to confirm your email before signing in.</div>`;
+            }
+          }
+        } catch (err) {
+          feedback.innerHTML = `<div class="alert-banner">${window.NexusAPI.escapeHtml(err.message)}</div>`;
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    });
+  </script>
+</body>
+</html>

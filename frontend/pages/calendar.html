@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Competition Calendar — JD's Competition Intelligence</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header id="site-header" class="site-header"></header>
+
+    <main class="main-content">
+      <section class="page-header">
+        <div>
+          <p class="eyebrow">Schedule &amp; Deadlines</p>
+          <h1 class="page-title">Competition Calendar</h1>
+          <p class="page-subtitle">
+            Month-wise view distinguishing registration windows from event dates.
+          </p>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" id="cal-prev-btn" class="btn btn-ghost" style="padding:8px 10px;" aria-label="Previous month">
+            <i data-lucide="chevron-left" style="width:16px;height:16px;"></i>
+          </button>
+          <span id="cal-month-title" style="min-width:150px; text-align:center; font-size:14px; font-weight:600;"></span>
+          <button type="button" id="cal-next-btn" class="btn btn-ghost" style="padding:8px 10px;" aria-label="Next month">
+            <i data-lucide="chevron-right" style="width:16px;height:16px;"></i>
+          </button>
+        </div>
+      </section>
+
+      <div class="calendar-legend">
+        <span class="legend-item">
+          <span class="legend-swatch" style="background:var(--accent-yellow);"></span>
+          Registration Deadline
+        </span>
+        <span class="legend-item">
+          <span class="legend-swatch" style="background:var(--panel-indigo); border:1px solid var(--accent-mustard);"></span>
+          Registration Opens
+        </span>
+        <span class="legend-item">
+          <span class="legend-swatch" style="background:var(--surface-prussian); border:1px solid var(--border-strong);"></span>
+          Event Start / End
+        </span>
+      </div>
+
+      <div id="calendar-root"></div>
+    </main>
+
+    <footer id="site-footer" class="site-footer"></footer>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/navigation.js"></script>
+  <script src="../js/calendar.js"></script>
+</body>
+</html>

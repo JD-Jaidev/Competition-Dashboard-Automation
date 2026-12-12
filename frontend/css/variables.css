@@ -1,0 +1,17 @@
+:root {
+  --bg-oxford: #091C2D;
+  --surface-prussian: #0D2B43;
+  --panel-indigo: #184064;
+  --accent-yellow: #F5BD44;
+  --accent-mustard: #F8D56F;
+  --text-primary: #F4F6F8;
+  --text-secondary: #94A9BE;
+  --border-subtle: #1E4466;
+  --border-strong: #2A5982;
+
+  --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --max-width: 1280px;
+  --header-height: 64px;
+}

@@ -1,0 +1,20 @@
+# dependencies
+/node_modules
+/backend/node_modules
+/backend/.next
+/.next
+/out
+/build
+
+# env files
+.env.example
+.env*
+backend/.env*
+!.env.example
+
+# vercel
+.vercel
+
+# logs
+*.log
+.DS_Store

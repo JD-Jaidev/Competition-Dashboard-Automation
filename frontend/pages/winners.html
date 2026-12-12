@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Winners Directory — JD's Competition Intelligence</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header id="site-header" class="site-header"></header>
+
+    <main class="main-content">
+      <section class="page-header">
+        <div>
+          <p class="eyebrow">Achievement Archive</p>
+          <h1 class="page-title">Winners Directory</h1>
+          <p class="page-subtitle">
+            Verified student &amp; team winners linked to their respective competitions.
+          </p>
+        </div>
+      </section>
+
+      <section id="winners-filters" class="filter-panel">
+        <div class="filter-row-top" style="margin-bottom:0; grid-template-columns: repeat(3, minmax(0, 1fr));">
+          <div class="search-wrap">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="text" id="winner-search" class="input search-input" placeholder="Search winner, team, or competition..." />
+          </div>
+          <input type="text" id="winner-dept" class="input" placeholder="Filter by department (e.g. CSE, ECE)" />
+          <input type="text" id="winner-year" class="input" placeholder="Academic year (e.g. 2026-27)" />
+        </div>
+      </section>
+
+      <div id="winners-results"></div>
+    </main>
+
+    <footer id="site-footer" class="site-footer"></footer>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/navigation.js"></script>
+  <script src="../js/winners.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+@media (max-width: 1024px) {
+  .primary-nav {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .chat-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .main-content {
+    padding: 20px 16px;
+  }
+
+  .header-inner {
+    padding: 0 16px;
+  }
+
+  .stats-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-row-top {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-row-bottom {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .competition-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .competition-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .starter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .filter-row-bottom {
+    grid-template-columns: 1fr;
+  }
+
+  .mobile-nav-grid {
+    grid-template-columns: 1fr;
+  }
+}

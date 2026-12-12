@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Explore Competitions — JD's Competition Intelligence</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header id="site-header" class="site-header"></header>
+
+    <main class="main-content">
+      <section class="page-header">
+        <div>
+          <p class="eyebrow">Discovery Directory</p>
+          <h1 class="page-title">Explore Competitions</h1>
+          <p class="page-subtitle">
+            Search, filter by domain or deadline, and inspect verified details before registering.
+          </p>
+        </div>
+      </section>
+
+      <section id="explore-filters" class="filter-panel">
+        <div class="filter-row-top">
+          <div class="search-wrap">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="text" id="filter-search" class="input search-input" placeholder="Search by competition name or organizer..." />
+          </div>
+          <select id="filter-domain" class="select">
+            <option value="">All Domains</option>
+          </select>
+          <select id="filter-subdomain" class="select">
+            <option value="">All Subdomains</option>
+          </select>
+        </div>
+
+        <div class="filter-row-bottom">
+          <div>
+            <label class="form-label-mono" for="filter-month">Month</label>
+            <input type="month" id="filter-month" class="input" />
+          </div>
+          <div>
+            <label class="form-label-mono" for="filter-deadline">Deadline On/Before</label>
+            <input type="date" id="filter-deadline" class="input" />
+          </div>
+          <div>
+            <label class="form-label-mono" for="filter-status">Status</label>
+            <select id="filter-status" class="select">
+              <option value="">All Statuses</option>
+              <option value="registration_open">Registration Open</option>
+              <option value="upcoming">Upcoming</option>
+              <option value="ongoing">Ongoing</option>
+              <option value="registration_closed">Registration Closed</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label-mono" for="filter-sort">Sort By</label>
+            <select id="filter-sort" class="select">
+              <option value="deadline_asc">Nearest Registration Deadline</option>
+              <option value="event_asc">Nearest Event Date</option>
+            </select>
+          </div>
+          <div>
+            <button type="button" id="reset-filters-btn" class="btn btn-secondary" style="width:100%;">
+              Reset Filters
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div id="explore-results"></div>
+    </main>
+
+    <footer id="site-footer" class="site-footer"></footer>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/navigation.js"></script>
+  <script src="../js/competitions.js"></script>
+</body>
+</html>

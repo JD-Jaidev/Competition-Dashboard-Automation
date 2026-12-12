@@ -1,0 +1,161 @@
+import { NextResponse } from "next/server";
+import { createAdminSupabaseClient } from "@/lib/supabase";
+import {
+  computeCompetitionStatus,
+  isWithinCollectionPeriod,
+} from "@/lib/competition-utils";
+import {
+  classifyCompetitionWithAI,
+  getOpenRouterApiKey,
+} from "@/lib/openrouter";
+
+function normalizeDate(val) {
+  if (typeof val !== "string" || !val.trim()) return null;
+  const trimmed = val.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+export async function POST(request) {
+  const secret = request.headers.get("x-ingest-secret");
+  const expectedSecret = process.env.INGEST_API_SECRET;
+
+  if (!expectedSecret || secret !== expectedSecret) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await request.json();
+    const records = Array.isArray(body.competitions) ? body.competitions : [];
+    if (records.length === 0) {
+      return NextResponse.json(
+        { error: "competitions array is required and must not be empty" },
+        { status: 400 }
+      );
+    }
+
+    const admin = createAdminSupabaseClient();
+    const results = {
+      inserted: 0,
+      updated: 0,
+      skippedOutOfScope: 0,
+      errors: [],
+    };
+
+    for (const raw of records) {
+      const title = typeof raw.title === "string" ? raw.title.trim() : "";
+      if (!title) {
+        results.errors.push("Skipped record missing required title.");
+        continue;
+      }
+
+      const organizer =
+        typeof raw.organizer === "string" && raw.organizer.trim()
+          ? raw.organizer.trim()
+          : null;
+      const description =
+        typeof raw.description === "string" && raw.description.trim()
+          ? raw.description.trim()
+          : null;
+      const eligibility =
+        typeof raw.eligibility === "string" && raw.eligibility.trim()
+          ? raw.eligibility.trim()
+          : null;
+      const registration_url =
+        typeof raw.registration_url === "string" && raw.registration_url.trim()
+          ? raw.registration_url.trim()
+          : null;
+
+      const registration_start_date = normalizeDate(raw.registration_start_date);
+      const registration_deadline = normalizeDate(raw.registration_deadline);
+      const event_start_date = normalizeDate(raw.event_start_date);
+      const event_end_date = normalizeDate(raw.event_end_date);
+
+      let domains = Array.isArray(raw.domains)
+        ? raw.domains.filter((d) => typeof d === "string" && d.trim().length > 0)
+        : [];
+      let subdomains = Array.isArray(raw.subdomains)
+        ? raw.subdomains.filter((s) => typeof s === "string" && s.trim().length > 0)
+        : [];
+
+      const rawStatus =
+        typeof raw.status === "string" ? raw.status.trim() : "upcoming";
+
+      const candidate = {
+        title,
+        organizer,
+        description,
+        domains,
+        subdomains,
+        registration_start_date,
+        registration_deadline,
+        event_start_date,
+        event_end_date,
+        registration_url,
+        eligibility,
+        status: rawStatus,
+      };
+
+      candidate.status = computeCompetitionStatus(candidate);
+
+      if (!isWithinCollectionPeriod(candidate)) {
+        results.skippedOutOfScope += 1;
+        continue;
+      }
+
+      if (body.autoClassify && domains.length === 0 && getOpenRouterApiKey()) {
+        try {
+          const classified = await classifyCompetitionWithAI({
+            title,
+            organizer,
+            description,
+            eligibility,
+          });
+          domains = classified.domains;
+          subdomains = classified.subdomains;
+        } catch {
+          // Proceed without failing ingestion
+        }
+      }
+
+      candidate.domains = domains;
+      candidate.subdomains = subdomains;
+
+      let existingQuery = admin.from("competitions").select("id").ilike("title", title);
+      if (organizer) {
+        existingQuery = existingQuery.ilike("organizer", organizer);
+      } else {
+        existingQuery = existingQuery.is("organizer", null);
+      }
+
+      const { data: existing } = await existingQuery.maybeSingle();
+
+      if (existing?.id) {
+        const { error: updateErr } = await admin
+          .from("competitions")
+          .update(candidate)
+          .eq("id", existing.id);
+
+        if (updateErr) {
+          results.errors.push(`Update failed for "${title}": ${updateErr.message}`);
+        } else {
+          results.updated += 1;
+        }
+      } else {
+        const { error: insertErr } = await admin.from("competitions").insert(candidate);
+        if (insertErr) {
+          results.errors.push(`Insert failed for "${title}": ${insertErr.message}`);
+        } else {
+          results.inserted += 1;
+        }
+      }
+    }
+
+    return NextResponse.json(results);
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Ingestion failed" },
+      { status: 500 }
+    );
+  }
+}
