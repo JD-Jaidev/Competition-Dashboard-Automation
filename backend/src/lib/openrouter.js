@@ -10,8 +10,23 @@ export function getOpenRouterApiKey() {
   return key;
 }
 
+const ALLOWED_CHAT_MODELS = [
+  {
+    id: "nvidia/nemotron-3-ultra-550b-a55b:free",
+    name: "NVIDIA: Nemotron 3 Ultra (free)",
+  },
+  {
+    id: "deepseek/deepseek-chat",
+    name: "DeepSeek: DeepSeek Chat",
+  },
+  {
+    id: "meta-llama/llama-3.3-70b-instruct",
+    name: "Meta: Llama 3.3 70B Instruct",
+  },
+];
+
 export function getDefaultModelId() {
-  return process.env.OPENROUTER_DEFAULT_MODEL || "openai/gpt-4o-mini";
+  return process.env.OPENROUTER_DEFAULT_MODEL || ALLOWED_CHAT_MODELS[0].id;
 }
 
 function getFeaturedModelIds() {
@@ -44,6 +59,8 @@ export async function fetchOpenRouterModels(forceRefresh = false) {
     return { models: cachedModels.models, source: "cache" };
   }
 
+  const allowedIds = new Set(ALLOWED_CHAT_MODELS.map((m) => m.id));
+
   try {
     const res = await fetch(`${OPENROUTER_BASE_URL}/models`, {
       headers: { "Content-Type": "application/json" },
@@ -53,34 +70,29 @@ export async function fetchOpenRouterModels(forceRefresh = false) {
 
     const payload = await res.json();
     const rawModels = Array.isArray(payload.data) ? payload.data : [];
-    const featured = new Set(getFeaturedModelIds());
+    const byId = new Map(
+      rawModels
+        .filter((m) => m.id && allowedIds.has(m.id))
+        .map((m) => [m.id, m])
+    );
 
-    const sorted = rawModels
-      .filter((m) => m.id && m.name)
-      .sort((a, b) => {
-        const aFeat = featured.has(a.id) ? 0 : 1;
-        const bFeat = featured.has(b.id) ? 0 : 1;
-        if (aFeat !== bFeat) return aFeat - bFeat;
-        return a.name.localeCompare(b.name);
-      })
-      .slice(0, 120)
-      .map((m) => ({
-        id: m.id,
-        name: m.name,
-        context_length: m.context_length,
-        pricing: m.pricing,
-      }));
+    const filtered = ALLOWED_CHAT_MODELS.map((fallbackModel) => {
+      const live = byId.get(fallbackModel.id);
+      return {
+        id: fallbackModel.id,
+        name: live?.name || fallbackModel.name,
+        context_length: live?.context_length,
+        pricing: live?.pricing,
+      };
+    });
 
-    if (sorted.length > 0) {
-      cachedModels = { models: sorted, fetchedAt: now };
-      return { models: sorted, source: "live" };
-    }
+    cachedModels = { models: filtered, fetchedAt: now };
+    return { models: filtered, source: "live" };
   } catch {
-    // Fall back to configured featured models
+    // Fall back to configured allowed models
   }
 
-  const fallback = getFeaturedModelIds().map((id) => ({ id, name: id }));
-  return { models: fallback, source: "configured_fallback" };
+  return { models: ALLOWED_CHAT_MODELS, source: "configured_fallback" };
 }
 
 export async function createOpenRouterCompletion({

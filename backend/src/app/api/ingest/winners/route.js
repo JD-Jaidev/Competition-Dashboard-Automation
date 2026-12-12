@@ -31,6 +31,7 @@ export async function POST(request) {
           .from("competitions")
           .select("id")
           .ilike("title", w.competition_title.trim())
+          .limit(1)
           .maybeSingle();
         competitionId = comp?.id || null;
       }
@@ -46,7 +47,7 @@ export async function POST(request) {
       if (w.team_name) dupQuery = dupQuery.eq("team_name", w.team_name);
       if (w.award_position) dupQuery = dupQuery.eq("award_position", w.award_position);
 
-      const { data: existing } = await dupQuery.maybeSingle();
+      const { data: existing } = await dupQuery.limit(1).maybeSingle();
       if (existing) continue;
 
       const { error } = await admin.from("winners").insert({

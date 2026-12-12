@@ -14,12 +14,17 @@ document.addEventListener("DOMContentLoaded", async function () {
   ];
 
   let models = [];
-  let selectedModel = "openai/gpt-4o-mini";
+  let selectedModel = "nvidia/nemotron-3-ultra-550b-a55b:free";
   let openRouterConfigured = true;
   let sessions = [];
   let activeSessionId = null;
   let messages = [];
   let streaming = false;
+
+  function getModelDisplayName(modelId) {
+    const found = models.find((m) => m.id === modelId);
+    return found ? found.name : modelId;
+  }
 
   async function fetchModels(refresh = false) {
     try {
@@ -30,6 +35,9 @@ document.addEventListener("DOMContentLoaded", async function () {
         openRouterConfigured = Boolean(data.configured);
         if (!activeSessionId && data.defaultModel) {
           selectedModel = data.defaultModel;
+        }
+        if (models.length > 0 && !models.some((m) => m.id === selectedModel)) {
+          selectedModel = models[0].id;
         }
       }
     } catch {
@@ -91,7 +99,7 @@ document.addEventListener("DOMContentLoaded", async function () {
               <i data-lucide="bot" style="width:16px;height:16px;color:var(--accent-yellow);"></i>
               <span style="font-size:12px; font-weight:500;">Active Model:</span>
               <span class="font-mono-meta" style="border:1px solid var(--border-strong); background:var(--panel-indigo); padding:2px 8px; font-size:11px; color:var(--accent-mustard);">
-                ${API.escapeHtml(selectedModel)}
+                ${API.escapeHtml(getModelDisplayName(selectedModel))}
               </span>
             </div>
 
@@ -103,7 +111,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                   <option value="${API.escapeHtml(m.id)}" ${
                       m.id === selectedModel ? "selected" : ""
                     }>
-                    ${API.escapeHtml(m.name)} (${API.escapeHtml(m.id)})
+                    ${API.escapeHtml(m.name)}
                   </option>`
                   )
                   .join("")}

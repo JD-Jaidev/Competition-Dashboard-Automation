@@ -274,7 +274,12 @@ function syncWinnersFromSheet_(cfg) {
       "Sheet winners"
     );
   } else {
-    Logger.log("No winner rows found to sync.");
+    Logger.log(
+      "No winner rows found to sync. Detected headers at row " +
+        (headerRowIdx + 1) +
+        ": " +
+        JSON.stringify(values[headerRowIdx])
+    );
   }
 }
 

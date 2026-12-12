@@ -63,6 +63,13 @@ document.addEventListener("DOMContentLoaded", async function () {
       }
 
       const data = await res.json();
+      if (!res.ok) {
+        resultsEl.innerHTML = `<div class="alert-banner">${API.escapeHtml(
+          data.error || "Failed to load winners."
+        )}</div>`;
+        return;
+      }
+
       const winners = data.winners || [];
 
       if (winners.length === 0) {
