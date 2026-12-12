@@ -53,7 +53,7 @@ export async function POST(request) {
         typeof raw.organizer === "string" && raw.organizer.trim()
           ? raw.organizer.trim()
           : null;
-      const description =
+      let description =
         typeof raw.description === "string" && raw.description.trim()
           ? raw.description.trim()
           : null;
@@ -103,7 +103,10 @@ export async function POST(request) {
         continue;
       }
 
-      if (body.autoClassify && domains.length === 0 && getOpenRouterApiKey()) {
+      const needsClassification =
+        body.autoClassify !== false && (!description || domains.length === 0);
+
+      if (needsClassification && getOpenRouterApiKey()) {
         try {
           const classified = await classifyCompetitionWithAI({
             title,
@@ -111,13 +114,21 @@ export async function POST(request) {
             description,
             eligibility,
           });
-          domains = classified.domains;
-          subdomains = classified.subdomains;
+          if (domains.length === 0) {
+            domains = classified.domains;
+          }
+          if (subdomains.length === 0) {
+            subdomains = classified.subdomains;
+          }
+          if (!description && classified.description) {
+            description = classified.description;
+          }
         } catch {
           // Proceed without failing ingestion
         }
       }
 
+      candidate.description = description;
       candidate.domains = domains;
       candidate.subdomains = subdomains;
 

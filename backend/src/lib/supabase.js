@@ -1,15 +1,20 @@
 import { createClient } from "@supabase/supabase-js";
 
+function getSupabaseUrl() {
+  return process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
+}
+
 export function isSupabaseConfigured() {
+  const url = getSupabaseUrl();
   return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    url &&
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
-      !process.env.NEXT_PUBLIC_SUPABASE_URL.includes("your-project-id")
+      !url.includes("your-project-id")
   );
 }
 
 export function createRequestSupabaseClient(request) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const url = getSupabaseUrl();
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
   const authHeader = request.headers.get("authorization") || "";
 
@@ -46,12 +51,12 @@ export async function getAuthenticatedUser(request) {
 }
 
 export function createAdminSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = getSupabaseUrl();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!url || !serviceRoleKey) {
     throw new Error(
-      "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY."
+      "Missing SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) or SUPABASE_SERVICE_ROLE_KEY."
     );
   }
 

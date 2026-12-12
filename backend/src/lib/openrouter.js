@@ -33,7 +33,7 @@ function buildHeaders() {
   return {
     Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json",
-    "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+    "HTTP-Referer": process.env.SUPABASE_URL || "http://localhost:3000",
     "X-Title": "JD's Competition Intelligence",
   };
 }
@@ -136,19 +136,20 @@ export async function createOpenRouterStream({
 }
 
 export async function classifyCompetitionWithAI(input) {
-  const prompt = `Classify the following college competition into domains and subdomains.
+  const prompt = `Classify the following college competition into domains and subdomains, and generate a short description (1-2 concise sentences) based on the provided metadata.
 Allowed primary domains: ${INITIAL_DOMAINS.join(", ")}.
 Return ONLY valid JSON with exact keys:
 {
   "domains": ["..."],
-  "subdomains": ["..."]
+  "subdomains": ["..."],
+  "description": "..."
 }
-Do NOT invent any dates, links, or eligibility. Only classify based on the provided text.
+Do NOT invent any dates, links, prizes, or eligibility. Only use the provided information.
 
 Title: ${input.title}
 Organizer: ${input.organizer || "Unknown"}
 Eligibility: ${input.eligibility || "Not specified"}
-Description: ${input.description || input.rawText || "No description"}`;
+Description: ${input.description || input.rawText || "No description provided"}`;
 
   const raw = await createOpenRouterCompletion({
     model: input.model,
@@ -160,7 +161,7 @@ Description: ${input.description || input.rawText || "No description"}`;
       { role: "user", content: prompt },
     ],
     temperature: 0.1,
-    maxTokens: 300,
+    maxTokens: 400,
   });
 
   const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
@@ -177,9 +178,15 @@ Description: ${input.description || input.rawText || "No description"}`;
         .slice(0, 8)
     : [];
 
+  const description =
+    typeof parsed.description === "string" && parsed.description.trim().length > 0
+      ? parsed.description.trim()
+      : null;
+
   return {
     domains: domains.length > 0 ? domains : ["General Technology"],
     subdomains,
+    description,
   };
 }
 
