@@ -42,11 +42,13 @@ export async function POST(request) {
       errors: [],
     };
 
-    for (const raw of records) {
+    const BATCH_SIZE = 5;
+
+    async function processRecord(raw) {
       const title = typeof raw.title === "string" ? raw.title.trim() : "";
       if (!title) {
         results.errors.push("Skipped record missing required title.");
-        continue;
+        return;
       }
 
       const organizer =
@@ -100,7 +102,33 @@ export async function POST(request) {
 
       if (!isWithinCollectionPeriod(candidate)) {
         results.skippedOutOfScope += 1;
-        continue;
+        return;
+      }
+
+      let existingQuery = admin
+        .from("competitions")
+        .select("id, description, domains, subdomains")
+        .ilike("title", title);
+      if (organizer) {
+        existingQuery = existingQuery.ilike("organizer", organizer);
+      } else {
+        existingQuery = existingQuery.is("organizer", null);
+      }
+
+      const { data: existing } = await existingQuery.maybeSingle();
+
+      if (!description && existing?.description) {
+        description = existing.description;
+      }
+      if (domains.length === 0 && Array.isArray(existing?.domains) && existing.domains.length > 0) {
+        domains = existing.domains;
+      }
+      if (
+        subdomains.length === 0 &&
+        Array.isArray(existing?.subdomains) &&
+        existing.subdomains.length > 0
+      ) {
+        subdomains = existing.subdomains;
       }
 
       const needsClassification =
@@ -132,15 +160,6 @@ export async function POST(request) {
       candidate.domains = domains;
       candidate.subdomains = subdomains;
 
-      let existingQuery = admin.from("competitions").select("id").ilike("title", title);
-      if (organizer) {
-        existingQuery = existingQuery.ilike("organizer", organizer);
-      } else {
-        existingQuery = existingQuery.is("organizer", null);
-      }
-
-      const { data: existing } = await existingQuery.maybeSingle();
-
       if (existing?.id) {
         const { error: updateErr } = await admin
           .from("competitions")
@@ -160,6 +179,10 @@ export async function POST(request) {
           results.inserted += 1;
         }
       }
+    }
+
+    for (let i = 0; i < records.length; i += BATCH_SIZE) {
+      await Promise.all(records.slice(i, i + BATCH_SIZE).map(processRecord));
     }
 
     return NextResponse.json(results);

@@ -123,6 +123,7 @@ function getCell_(row, headerMap, headerName) {
 
 function runScheduledSync() {
   var cfg = getScriptConfig_();
+  Logger.log("Starting scheduled sync...");
 
   if (cfg.spreadsheetId) {
     syncCompetitionsFromSheet_(cfg);
@@ -130,6 +131,7 @@ function runScheduledSync() {
   }
 
   syncCompetitionsFromGmail_(cfg);
+  Logger.log("Scheduled sync completed.");
 }
 
 function syncCompetitionsFromSheet_(cfg) {
@@ -173,10 +175,9 @@ function syncCompetitionsFromSheet_(cfg) {
   }
 
   if (payload.length > 0) {
-    postJson_(cfg.backendUrl + "/api/ingest/competitions", cfg.ingestSecret, {
-      competitions: payload,
-      autoClassify: true,
-    });
+    postCompetitionsInBatches_(cfg, payload, 10, "Sheet");
+  } else {
+    Logger.log("No in-scope competitions found in Sheet.");
   }
 }
 
@@ -238,8 +239,20 @@ function syncCompetitionsFromGmail_(cfg) {
   });
 
   if (competitions.length > 0) {
+    postCompetitionsInBatches_(cfg, competitions, 10, "Gmail");
+  } else {
+    Logger.log("No matching competition emails found in Gmail.");
+  }
+}
+
+function postCompetitionsInBatches_(cfg, items, batchSize, sourceLabel) {
+  for (var i = 0; i < items.length; i += batchSize) {
+    var batch = items.slice(i, i + batchSize);
+    Logger.log(
+      "Sending " + sourceLabel + " batch " + (Math.floor(i / batchSize) + 1) + " (" + batch.length + " items)..."
+    );
     postJson_(cfg.backendUrl + "/api/ingest/competitions", cfg.ingestSecret, {
-      competitions: competitions,
+      competitions: batch,
       autoClassify: true,
     });
   }
