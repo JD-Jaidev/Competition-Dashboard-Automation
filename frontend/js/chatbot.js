@@ -173,7 +173,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                       <div>${API.escapeHtml(m.content || (streaming ? "..." : ""))}</div>
                       ${
                         m.role === "assistant" && m.model_used
-                          ? `<div class="chat-model-tag">${API.escapeHtml(m.model_used)}</div>`
+                          ? `<div class="chat-model-tag">${API.escapeHtml(getModelDisplayName(m.model_used))}</div>`
                           : ""
                       }
                     </div>

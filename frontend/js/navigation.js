@@ -6,7 +6,17 @@ window.NexusNav = (function () {
     return window.location.pathname.includes("/pages/") ? "../" : "";
   }
 
+  function ensureFavicon() {
+    if (document.querySelector('link[rel="icon"]')) return;
+    const link = document.createElement("link");
+    link.rel = "icon";
+    link.href =
+      "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%93%88</text></svg>";
+    document.head.appendChild(link);
+  }
+
   function renderShell(activeKey) {
+    ensureFavicon();
     const prefix = getPrefix();
     const userEmail = window.NexusAuth ? window.NexusAuth.getUserEmail() : null;
 
@@ -28,7 +38,7 @@ window.NexusNav = (function () {
               <i data-lucide="menu" style="width:16px;height:16px;"></i>
             </button>
             <a href="${prefix}index.html" class="brand-link">
-              <span class="brand-mark">JD</span>
+              <span class="brand-mark" style="font-size:16px;">📈</span>
               <span>
                 <span class="brand-title">JD's</span>
                 <span class="brand-subtitle">Competition Intelligence</span>
