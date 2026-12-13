@@ -169,12 +169,17 @@ function extractUrlFromText_(text) {
 
 function findRowUrl_(row, richTextRow) {
   for (var c = 0; c < row.length; c++) {
+    if (richTextRow && richTextRow[c]) {
+      var directLink = richTextRow[c].getLinkUrl();
+      if (directLink) return directLink;
+      var runs = richTextRow[c].getRuns();
+      for (var r = 0; r < runs.length; r++) {
+        var runLink = runs[r].getLinkUrl();
+        if (runLink) return runLink;
+      }
+    }
     var textUrl = extractUrlFromText_(row[c]);
     if (textUrl) return textUrl;
-    if (richTextRow && richTextRow[c]) {
-      var linkUrl = richTextRow[c].getLinkUrl();
-      if (linkUrl) return linkUrl;
-    }
   }
   return null;
 }
