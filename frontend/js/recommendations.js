@@ -14,18 +14,26 @@ document.addEventListener("DOMContentLoaded", async function () {
       const res = await API.apiFetch(`/api/saved?competitionId=${competitionId}`, {
         method: "DELETE",
       });
-      if (res.ok) savedIds.delete(competitionId);
+      if (res.ok) {
+        savedIds.delete(competitionId);
+        API.invalidateCache("/api/saved");
+      }
     } else {
       const res = await API.apiFetch("/api/saved", {
         method: "POST",
         body: JSON.stringify({ competitionId }),
       });
-      if (res.ok) savedIds.add(competitionId);
+      if (res.ok) {
+        savedIds.add(competitionId);
+        API.invalidateCache("/api/saved");
+      }
     }
   }
 
+  container.innerHTML = `<div class="panel" style="font-size:13px; color:var(--text-secondary);">Loading recommendations...</div>`;
+
   try {
-    const res = await API.apiFetch("/api/recommendations");
+    const res = await API.apiFetchJsonCached("/api/recommendations");
     if (res.status === 401) {
       container.innerHTML = `
         <div class="empty-state">
@@ -43,14 +51,16 @@ document.addEventListener("DOMContentLoaded", async function () {
       return;
     }
 
-    const data = await res.json();
+    const data = res.data;
     const recommendations = data.recommendations || [];
 
-    const savedRes = await API.apiFetch("/api/saved");
-    if (savedRes.ok) {
-      const savedData = await savedRes.json();
-      savedIds = new Set(savedData.savedIds || []);
-    }
+    API.apiFetchJsonCached("/api/saved")
+      .then((savedRes) => {
+        if (savedRes && savedRes.ok) {
+          savedIds = new Set(savedRes.data.savedIds || []);
+        }
+      })
+      .catch(() => {});
 
     let banner = "";
     if (!data.hasProfilePreferences) {

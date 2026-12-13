@@ -20,13 +20,20 @@ document.addEventListener("DOMContentLoaded", async function () {
       if (res.ok) {
         savedIds.delete(competitionId);
         savedCompetitions = savedCompetitions.filter((c) => c.id !== competitionId);
+        API.invalidateCache("/api/saved");
         render();
       }
     }
   }
 
+  rootEl.innerHTML = `<div class="panel" style="font-size:13px; color:var(--text-secondary);">Loading profile...</div>`;
+
   try {
-    const res = await API.apiFetch("/api/profile");
+    const [res, savedRes] = await Promise.all([
+      API.apiFetchJsonCached("/api/profile"),
+      API.apiFetchJsonCached("/api/saved").catch(() => ({ ok: false })),
+    ]);
+
     if (res.status === 401) {
       rootEl.innerHTML = `
         <div class="empty-state">
@@ -42,18 +49,16 @@ document.addEventListener("DOMContentLoaded", async function () {
       return;
     }
 
-    const data = await res.json();
+    const data = res.data;
     profile = data.profile || {};
     preferences = data.preferences || {};
     preferredDomains = Array.isArray(preferences.preferred_domains)
       ? [...preferences.preferred_domains]
       : [];
 
-    const savedRes = await API.apiFetch("/api/saved");
-    if (savedRes.ok) {
-      const savedData = await savedRes.json();
-      savedIds = new Set(savedData.savedIds || []);
-      savedCompetitions = savedData.competitions || [];
+    if (savedRes && savedRes.ok) {
+      savedIds = new Set(savedRes.data.savedIds || []);
+      savedCompetitions = savedRes.data.competitions || [];
     }
   } catch {
     rootEl.innerHTML = `<div class="alert-banner">Failed to load profile.</div>`;
@@ -207,6 +212,8 @@ document.addEventListener("DOMContentLoaded", async function () {
           body: JSON.stringify(payload),
         });
         if (!res.ok) throw new Error("Failed to save profile.");
+        API.invalidateCache("/api/profile");
+        API.invalidateCache("/api/recommendations");
         msgBox.innerHTML = `<div class="alert-banner">Profile and recommendation preferences updated.</div>`;
       } catch (err) {
         msgBox.innerHTML = `<div class="alert-banner">${API.escapeHtml(err.message)}</div>`;

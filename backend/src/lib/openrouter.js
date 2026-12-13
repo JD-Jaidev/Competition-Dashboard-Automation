@@ -59,6 +59,10 @@ export async function fetchOpenRouterModels(forceRefresh = false) {
     return { models: cachedModels.models, source: "cache" };
   }
 
+  if (!forceRefresh) {
+    return { models: ALLOWED_CHAT_MODELS, source: "configured_fast" };
+  }
+
   const allowedIds = new Set(ALLOWED_CHAT_MODELS.map((m) => m.id));
 
   try {

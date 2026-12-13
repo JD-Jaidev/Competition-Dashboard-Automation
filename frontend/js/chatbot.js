@@ -13,7 +13,11 @@ document.addEventListener("DOMContentLoaded", async function () {
     "Find IoT and Embedded Systems competitions.",
   ];
 
-  let models = [];
+  let models = [
+    { id: "nvidia/nemotron-3-ultra-550b-a55b:free", name: "NVIDIA: Nemotron 3 Ultra (free)" },
+    { id: "deepseek/deepseek-chat", name: "DeepSeek: DeepSeek Chat" },
+    { id: "meta-llama/llama-3.3-70b-instruct", name: "Meta: Llama 3.3 70B Instruct" },
+  ];
   let selectedModel = "nvidia/nemotron-3-ultra-550b-a55b:free";
   let openRouterConfigured = true;
   let sessions = [];
@@ -28,13 +32,18 @@ document.addEventListener("DOMContentLoaded", async function () {
 
   async function fetchModels(refresh = false) {
     try {
-      const res = await API.apiFetch(`/api/models${refresh ? "?refresh=true" : ""}`);
-      if (res.ok) {
-        const data = await res.json();
-        models = data.models || [];
-        openRouterConfigured = Boolean(data.configured);
-        if (!activeSessionId && data.defaultModel) {
-          selectedModel = data.defaultModel;
+      const res = refresh
+        ? await (async () => {
+            const rawRes = await API.apiFetch("/api/models?refresh=true");
+            const data = await rawRes.json();
+            return { ok: rawRes.ok, status: rawRes.status, data };
+          })()
+        : await API.apiFetchJsonCached("/api/models", { ttlMs: 300000 });
+      if (res.ok && res.data) {
+        models = res.data.models || models;
+        openRouterConfigured = Boolean(res.data.configured);
+        if (!activeSessionId && res.data.defaultModel) {
+          selectedModel = res.data.defaultModel;
         }
         if (models.length > 0 && !models.some((m) => m.id === selectedModel)) {
           selectedModel = models[0].id;
@@ -49,12 +58,19 @@ document.addEventListener("DOMContentLoaded", async function () {
     const url = sessionId
       ? `/api/chat/sessions?sessionId=${sessionId}`
       : "/api/chat/sessions";
-    const res = await API.apiFetch(url);
+    const res = sessionId
+      ? await (async () => {
+          const rawRes = await API.apiFetch(url);
+          const data = rawRes.ok ? await rawRes.json() : {};
+          return { ok: rawRes.ok, status: rawRes.status, data };
+        })()
+      : await API.apiFetchJsonCached(url);
+
     if (res.status === 401) {
       return { authRequired: true };
     }
     if (!res.ok) return {};
-    const data = await res.json();
+    const data = res.data || {};
     sessions = data.sessions || [];
     if (sessionId) {
       messages = data.messages || [];
@@ -327,8 +343,8 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
   }
 
-  await fetchModels(false);
-  const status = await fetchSessions();
+  rootEl.innerHTML = `<div class="panel" style="font-size:13px; color:var(--text-secondary);">Loading AI Assistant...</div>`;
+  const [, status] = await Promise.all([fetchModels(false), fetchSessions()]);
   if (status.authRequired) {
     rootEl.innerHTML = `
       <div class="empty-state">
