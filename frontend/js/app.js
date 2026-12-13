@@ -260,8 +260,8 @@ document.addEventListener("DOMContentLoaded", async function () {
         plugins: { legend: { display: false } },
         scales: {
           x: {
-            ticks: { color: "#94A9BE", stepSize: 1 },
-            grid: { color: "#1E4466" },
+            ticks: { color: "#A1A1AA", stepSize: 1 },
+            grid: { color: "#23252D" },
           },
           y: {
             ticks: { color: "#F4F6F8", font: { size: 11 } },

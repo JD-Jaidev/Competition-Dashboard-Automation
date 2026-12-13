@@ -135,7 +135,7 @@
 
 .input::placeholder,
 .textarea::placeholder {
-  color: rgba(148, 169, 190, 0.6);
+  color: rgba(161, 161, 170, 0.6);
 }
 
 .input:focus,
@@ -148,6 +148,7 @@
 .panel {
   border: 1px solid var(--border-subtle);
   background-color: var(--surface-prussian);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 100%);
   padding: 20px;
 }
 
@@ -170,6 +171,7 @@
 
 .stat-cell {
   background-color: var(--surface-prussian);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 100%);
   padding: 16px 20px;
 }
 
@@ -231,6 +233,7 @@
 .competition-list {
   border: 1px solid var(--border-subtle);
   background-color: var(--surface-prussian);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0) 100%);
 }
 
 .competition-row {
@@ -248,7 +251,7 @@
 }
 
 .competition-row:hover {
-  background-color: rgba(24, 64, 100, 0.35);
+  background-color: rgba(255, 255, 255, 0.04);
 }
 
 .competition-meta-row {
@@ -437,7 +440,7 @@
 }
 
 .data-table tbody tr:hover {
-  background-color: rgba(24, 64, 100, 0.35);
+  background-color: rgba(255, 255, 255, 0.04);
 }
 
 .empty-state {
@@ -481,7 +484,8 @@
   position: fixed;
   inset: 0;
   z-index: 60;
-  background-color: rgba(9, 28, 45, 0.86);
+  background-color: rgba(5, 5, 7, 0.88);
+  backdrop-filter: blur(6px);
   display: none;
   align-items: center;
   justify-content: center;
@@ -499,6 +503,7 @@
   overflow-y: auto;
   border: 1px solid var(--border-strong);
   background-color: var(--surface-prussian);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 100%);
 }
 
 .modal-header {
@@ -539,7 +544,7 @@
 
 .ai-summary-box {
   border: 1px solid var(--border-strong);
-  background-color: rgba(24, 64, 100, 0.5);
+  background-color: rgba(23, 25, 32, 0.75);
   padding: 16px;
 }
 
@@ -600,7 +605,7 @@
 }
 
 .calendar-day.empty {
-  background-color: rgba(9, 28, 45, 0.45);
+  background-color: rgba(5, 5, 7, 0.55);
 }
 
 .calendar-day-num {
@@ -668,7 +673,7 @@
 }
 
 .chat-session-btn:hover {
-  background-color: rgba(24, 64, 100, 0.4);
+  background-color: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
 }
 
