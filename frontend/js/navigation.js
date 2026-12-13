@@ -38,7 +38,7 @@ window.NexusNav = (function () {
               <i data-lucide="menu" style="width:16px;height:16px;"></i>
             </button>
             <a href="${prefix}index.html" class="brand-link">
-              <span class="brand-mark" style="font-size:16px;">📈</span>
+              <span class="brand-mark">JD</span>
               <span>
                 <span class="brand-title">JD's</span>
                 <span class="brand-subtitle">Competition Intelligence</span>
