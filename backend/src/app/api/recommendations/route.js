@@ -30,8 +30,9 @@ export async function GET(request) {
 
   const eligible = (competitionsData || []).filter(isWithinCollectionPeriod);
   const ranked = rankCompetitionsForStudent(eligible, profile, preferences).slice(0, 12);
+  const useAiExplanations = request.nextUrl.searchParams.get("ai") === "true";
 
-  if (getOpenRouterApiKey() && ranked.length > 0 && preferences) {
+  if (useAiExplanations && getOpenRouterApiKey() && ranked.length > 0 && preferences) {
     try {
       const top = ranked.slice(0, 5);
       const prompt = `Student Profile:

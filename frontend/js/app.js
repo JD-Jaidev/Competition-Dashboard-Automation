@@ -32,12 +32,10 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
   }
 
+  container.innerHTML = `<div class="panel" style="font-size:13px; color:var(--text-secondary);">Loading competitions...</div>`;
+
   try {
-    const [compRes, recRes, savedRes] = await Promise.all([
-      API.apiFetchJsonCached("/api/competitions"),
-      API.apiFetchJsonCached("/api/recommendations").catch(() => ({ ok: false })),
-      API.apiFetchJsonCached("/api/saved").catch(() => ({ ok: false })),
-    ]);
+    const compRes = await API.apiFetchJsonCached("/api/competitions");
 
     if (compRes.status === 401) {
       container.innerHTML = `
@@ -57,13 +55,6 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
 
     competitions = compRes.data.competitions || [];
-
-    if (recRes && recRes.ok) {
-      recommendations = (recRes.data.recommendations || []).slice(0, 3);
-    }
-    if (savedRes && savedRes.ok) {
-      savedIds = new Set(savedRes.data.savedIds || []);
-    }
   } catch {
     container.innerHTML = `
       <div class="alert-banner">
@@ -199,7 +190,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             <h2 class="section-title">Recommended For You</h2>
             <a href="pages/recommendations.html" class="section-link">All recommendations →</a>
           </div>
-          ${recHtml}
+          <div id="home-recommendations">${recHtml}</div>
         </section>
       </div>
 
@@ -276,4 +267,50 @@ document.addEventListener("DOMContentLoaded", async function () {
   }
 
   if (window.lucide) window.lucide.createIcons();
+
+  // Load saved IDs and recommendations in the background without blocking competitions
+  Promise.all([
+    API.apiFetchJsonCached("/api/saved").catch(() => ({ ok: false })),
+    API.apiFetchJsonCached("/api/recommendations").catch(() => ({ ok: false })),
+  ]).then(([savedRes, recRes]) => {
+    if (savedRes && savedRes.ok) {
+      savedIds = new Set(savedRes.data.savedIds || []);
+    }
+    if (recRes && recRes.ok) {
+      recommendations = (recRes.data.recommendations || []).slice(0, 3);
+      const recContainer = document.getElementById("home-recommendations");
+      if (recContainer && recommendations.length > 0) {
+        recContainer.innerHTML = `<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:12px;">
+          ${recommendations
+            .map(
+              (rec, idx) => `
+            <div class="panel" style="display:flex; flex-direction:column; justify-content:space-between; padding:16px;">
+              <div>
+                <span class="font-mono-meta" style="font-size:12px; font-weight:600; color:var(--accent-yellow);">
+                  ${rec.score}% Match
+                </span>
+                <h3 class="competition-title" style="font-size:14px;">${API.escapeHtml(
+                  rec.competition.title
+                )}</h3>
+                <p style="margin:6px 0 0; font-size:12px; color:var(--text-secondary);">
+                  ${API.escapeHtml(rec.reason)}
+                </p>
+              </div>
+              <button type="button" class="btn btn-secondary home-rec-btn" data-rec-index="${idx}" style="margin-top:14px; width:100%; padding:7px; font-size:12px;">
+                Open
+              </button>
+            </div>
+          `
+            )
+            .join("")}
+         </div>`;
+        recContainer.querySelectorAll(".home-rec-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const rec = recommendations[Number(btn.getAttribute("data-rec-index"))];
+            if (rec) API.openCompetitionModal(rec.competition, savedIds, toggleSave);
+          });
+        });
+      }
+    }
+  });
 });

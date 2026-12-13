@@ -148,20 +148,15 @@ document.addEventListener("DOMContentLoaded", async function () {
     renderCalendar();
   });
 
+  rootEl.innerHTML = `<div class="panel" style="font-size:13px; color:var(--text-secondary);">Loading calendar...</div>`;
+
   try {
-    const [compRes, savedRes] = await Promise.all([
-      API.apiFetchJsonCached("/api/competitions", {
-        onUpdate: (fresh) => {
-          competitions = fresh.competitions || [];
-          renderCalendar();
-        },
-      }),
-      API.apiFetchJsonCached("/api/saved", {
-        onUpdate: (fresh) => {
-          savedIds = new Set(fresh.savedIds || []);
-        },
-      }).catch(() => ({ ok: false })),
-    ]);
+    const compRes = await API.apiFetchJsonCached("/api/competitions", {
+      onUpdate: (fresh) => {
+        competitions = fresh.competitions || [];
+        renderCalendar();
+      },
+    });
 
     if (compRes.status === 401) {
       rootEl.innerHTML = `
@@ -179,11 +174,15 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
 
     competitions = compRes.data.competitions || [];
-    if (savedRes && savedRes.ok) {
-      savedIds = new Set(savedRes.data.savedIds || []);
-    }
-
     renderCalendar();
+
+    API.apiFetchJsonCached("/api/saved")
+      .then((savedRes) => {
+        if (savedRes && savedRes.ok) {
+          savedIds = new Set(savedRes.data.savedIds || []);
+        }
+      })
+      .catch(() => {});
   } catch {
     rootEl.innerHTML = `<div class="alert-banner">Failed to load calendar data.</div>`;
   }
