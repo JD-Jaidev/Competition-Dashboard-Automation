@@ -22,13 +22,19 @@ document.addEventListener("DOMContentLoaded", async function () {
       const res = await API.apiFetch(`/api/saved?competitionId=${competitionId}`, {
         method: "DELETE",
       });
-      if (res.ok) savedIds.delete(competitionId);
+      if (res.ok) {
+        savedIds.delete(competitionId);
+        API.invalidateCache("/api/saved");
+      }
     } else {
       const res = await API.apiFetch("/api/saved", {
         method: "POST",
         body: JSON.stringify({ competitionId }),
       });
-      if (res.ok) savedIds.add(competitionId);
+      if (res.ok) {
+        savedIds.add(competitionId);
+        API.invalidateCache("/api/saved");
+      }
     }
   }
 
@@ -143,8 +149,21 @@ document.addEventListener("DOMContentLoaded", async function () {
   });
 
   try {
-    const res = await API.apiFetch("/api/competitions");
-    if (res.status === 401) {
+    const [compRes, savedRes] = await Promise.all([
+      API.apiFetchJsonCached("/api/competitions", {
+        onUpdate: (fresh) => {
+          competitions = fresh.competitions || [];
+          renderCalendar();
+        },
+      }),
+      API.apiFetchJsonCached("/api/saved", {
+        onUpdate: (fresh) => {
+          savedIds = new Set(fresh.savedIds || []);
+        },
+      }).catch(() => ({ ok: false })),
+    ]);
+
+    if (compRes.status === 401) {
       rootEl.innerHTML = `
         <div class="empty-state">
           <div class="empty-icon"><i data-lucide="log-in"></i></div>
@@ -159,13 +178,9 @@ document.addEventListener("DOMContentLoaded", async function () {
       return;
     }
 
-    const data = await res.json();
-    competitions = data.competitions || [];
-
-    const savedRes = await API.apiFetch("/api/saved");
-    if (savedRes.ok) {
-      const savedData = await savedRes.json();
-      savedIds = new Set(savedData.savedIds || []);
+    competitions = compRes.data.competitions || [];
+    if (savedRes && savedRes.ok) {
+      savedIds = new Set(savedRes.data.savedIds || []);
     }
 
     renderCalendar();

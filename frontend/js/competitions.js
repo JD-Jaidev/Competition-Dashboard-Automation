@@ -32,22 +32,31 @@ document.addEventListener("DOMContentLoaded", async function () {
       const res = await API.apiFetch(`/api/saved?competitionId=${competitionId}`, {
         method: "DELETE",
       });
-      if (res.ok) savedIds.delete(competitionId);
+      if (res.ok) {
+        savedIds.delete(competitionId);
+        API.invalidateCache("/api/saved");
+      }
     } else {
       const res = await API.apiFetch("/api/saved", {
         method: "POST",
         body: JSON.stringify({ competitionId }),
       });
-      if (res.ok) savedIds.add(competitionId);
+      if (res.ok) {
+        savedIds.add(competitionId);
+        API.invalidateCache("/api/saved");
+      }
     }
   }
 
   async function loadSaved() {
     try {
-      const res = await API.apiFetch("/api/saved");
+      const res = await API.apiFetchJsonCached("/api/saved", {
+        onUpdate: (fresh) => {
+          savedIds = new Set(fresh.savedIds || []);
+        },
+      });
       if (res.ok) {
-        const data = await res.json();
-        savedIds = new Set(data.savedIds || []);
+        savedIds = new Set(res.data.savedIds || []);
       }
     } catch {
       // Ignore if unauthenticated
@@ -64,8 +73,31 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (statusSelect.value) params.set("status", statusSelect.value);
     params.set("sort", sortSelect.value);
 
+    const path = `/api/competitions?${params.toString()}`;
+    const isDefaultQuery =
+      !searchInput.value.trim() &&
+      !domainSelect.value &&
+      !subdomainSelect.value &&
+      !monthInput.value &&
+      !deadlineInput.value &&
+      !statusSelect.value &&
+      sortSelect.value === "deadline_asc";
+
     try {
-      const res = await API.apiFetch(`/api/competitions?${params.toString()}`);
+      const res = isDefaultQuery
+        ? await API.apiFetchJsonCached(path, {
+            onUpdate: (fresh) => {
+              competitions = fresh.competitions || [];
+              populateSubdomains(competitions);
+              renderList();
+            },
+          })
+        : await (async () => {
+            const rawRes = await API.apiFetch(path);
+            const data = await rawRes.json();
+            return { ok: rawRes.ok, status: rawRes.status, data };
+          })();
+
       if (res.status === 401) {
         filterPanel.style.display = "none";
         resultsEl.innerHTML = `
@@ -82,8 +114,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         return;
       }
 
-      const data = await res.json();
-      competitions = data.competitions || [];
+      competitions = res.data.competitions || [];
       populateSubdomains(competitions);
       renderList();
     } catch {
@@ -197,6 +228,5 @@ document.addEventListener("DOMContentLoaded", async function () {
     loadCompetitions();
   });
 
-  await loadSaved();
-  await loadCompetitions();
+  await Promise.all([loadSaved(), loadCompetitions()]);
 });

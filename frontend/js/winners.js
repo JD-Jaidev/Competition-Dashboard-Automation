@@ -44,8 +44,19 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (deptInput.value.trim()) params.set("department", deptInput.value.trim());
     if (yearInput.value.trim()) params.set("academicYear", yearInput.value.trim());
 
+    const path = `/api/winners?${params.toString()}`;
+    const isDefaultQuery =
+      !searchInput.value.trim() && !deptInput.value.trim() && !yearInput.value.trim();
+
     try {
-      const res = await API.apiFetch(`/api/winners?${params.toString()}`);
+      const res = isDefaultQuery
+        ? await API.apiFetchJsonCached(path)
+        : await (async () => {
+            const rawRes = await API.apiFetch(path);
+            const data = await rawRes.json();
+            return { ok: rawRes.ok, status: rawRes.status, data };
+          })();
+
       if (res.status === 401) {
         filtersPanel.style.display = "none";
         resultsEl.innerHTML = `
@@ -62,7 +73,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         return;
       }
 
-      const data = await res.json();
+      const data = res.data;
       if (!res.ok) {
         resultsEl.innerHTML = `<div class="alert-banner">${API.escapeHtml(
           data.error || "Failed to load winners."

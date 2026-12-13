@@ -77,6 +77,70 @@ window.NexusAPI = (function () {
     )}</span>`;
   }
 
+  function getCacheKey(path) {
+    const email = window.NexusAuth ? window.NexusAuth.getUserEmail() || "anon" : "anon";
+    return `nexus_cache:${email}:${path}`;
+  }
+
+  function readCache(path) {
+    try {
+      const raw = sessionStorage.getItem(getCacheKey(path));
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+
+  function writeCache(path, data) {
+    try {
+      sessionStorage.setItem(
+        getCacheKey(path),
+        JSON.stringify({ ts: Date.now(), data })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function invalidateCache(pathPrefix) {
+    try {
+      const email = window.NexusAuth ? window.NexusAuth.getUserEmail() || "anon" : "anon";
+      const fullPrefix = `nexus_cache:${email}:${pathPrefix || ""}`;
+      Object.keys(sessionStorage).forEach((k) => {
+        if (k.startsWith(fullPrefix)) sessionStorage.removeItem(k);
+      });
+    } catch {
+      // Ignore
+    }
+  }
+
+  async function apiFetchJsonCached(path, { ttlMs = 60000, onUpdate } = {}) {
+    const cached = readCache(path);
+    const isFresh = cached && Date.now() - cached.ts < ttlMs;
+
+    if (cached && cached.data) {
+      if (!isFresh) {
+        apiFetch(path)
+          .then(async (res) => {
+            if (!res.ok) return;
+            const fresh = await res.json();
+            writeCache(path, fresh);
+            if (onUpdate) onUpdate(fresh);
+          })
+          .catch(() => {});
+      }
+      return { ok: true, status: 200, data: cached.data, fromCache: true };
+    }
+
+    const res = await apiFetch(path);
+    const data = await res.json();
+    if (res.ok) {
+      writeCache(path, data);
+    }
+    return { ok: res.ok, status: res.status, data, fromCache: false };
+  }
+
   async function apiFetch(path, options = {}) {
     const token = window.NexusAuth ? window.NexusAuth.getAccessToken() : null;
     const headers = Object.assign(
@@ -277,6 +341,8 @@ window.NexusAPI = (function () {
     getStatusLabel,
     renderStatusBadge,
     apiFetch,
+    apiFetchJsonCached,
+    invalidateCache,
     openCompetitionModal,
     closeCompetitionModal,
   };

@@ -29,6 +29,30 @@ export function createRequestSupabaseClient(request) {
   });
 }
 
+const AUTH_CACHE_TTL_MS = 60 * 1000;
+const authUserCache = new Map();
+
+function getCachedUser(token) {
+  const entry = authUserCache.get(token);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    authUserCache.delete(token);
+    return null;
+  }
+  return entry.user;
+}
+
+function setCachedUser(token, user) {
+  if (authUserCache.size > 200) {
+    const oldestKey = authUserCache.keys().next().value;
+    if (oldestKey) authUserCache.delete(oldestKey);
+  }
+  authUserCache.set(token, {
+    user,
+    expiresAt: Date.now() + AUTH_CACHE_TTL_MS,
+  });
+}
+
 export async function getAuthenticatedUser(request) {
   if (!isSupabaseConfigured()) {
     return { user: null, supabase: null, configured: false };
@@ -42,11 +66,17 @@ export async function getAuthenticatedUser(request) {
     return { user: null, supabase, configured: true };
   }
 
+  const cachedUser = getCachedUser(token);
+  if (cachedUser) {
+    return { user: cachedUser, supabase, configured: true };
+  }
+
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data || !data.user) {
     return { user: null, supabase, configured: true };
   }
 
+  setCachedUser(token, data.user);
   return { user: data.user, supabase, configured: true };
 }
 

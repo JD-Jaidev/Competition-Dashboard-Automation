@@ -16,18 +16,29 @@ document.addEventListener("DOMContentLoaded", async function () {
       const res = await API.apiFetch(`/api/saved?competitionId=${competitionId}`, {
         method: "DELETE",
       });
-      if (res.ok) savedIds.delete(competitionId);
+      if (res.ok) {
+        savedIds.delete(competitionId);
+        API.invalidateCache("/api/saved");
+      }
     } else {
       const res = await API.apiFetch("/api/saved", {
         method: "POST",
         body: JSON.stringify({ competitionId }),
       });
-      if (res.ok) savedIds.add(competitionId);
+      if (res.ok) {
+        savedIds.add(competitionId);
+        API.invalidateCache("/api/saved");
+      }
     }
   }
 
   try {
-    const compRes = await API.apiFetch("/api/competitions");
+    const [compRes, recRes, savedRes] = await Promise.all([
+      API.apiFetchJsonCached("/api/competitions"),
+      API.apiFetchJsonCached("/api/recommendations").catch(() => ({ ok: false })),
+      API.apiFetchJsonCached("/api/saved").catch(() => ({ ok: false })),
+    ]);
+
     if (compRes.status === 401) {
       container.innerHTML = `
         <div class="empty-state">
@@ -45,21 +56,13 @@ document.addEventListener("DOMContentLoaded", async function () {
       return;
     }
 
-    const compData = await compRes.json();
-    competitions = compData.competitions || [];
+    competitions = compRes.data.competitions || [];
 
-    const [recRes, savedRes] = await Promise.all([
-      API.apiFetch("/api/recommendations"),
-      API.apiFetch("/api/saved"),
-    ]);
-
-    if (recRes.ok) {
-      const recData = await recRes.json();
-      recommendations = (recData.recommendations || []).slice(0, 3);
+    if (recRes && recRes.ok) {
+      recommendations = (recRes.data.recommendations || []).slice(0, 3);
     }
-    if (savedRes.ok) {
-      const savedData = await savedRes.json();
-      savedIds = new Set(savedData.savedIds || []);
+    if (savedRes && savedRes.ok) {
+      savedIds = new Set(savedRes.data.savedIds || []);
     }
   } catch {
     container.innerHTML = `
